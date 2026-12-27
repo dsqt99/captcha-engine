@@ -54,13 +54,52 @@ VERIFY_SEL = {
 
 
 def _detect_type(page) -> str:
+    """Phân loại captcha — kiểm tra iframe THỰC SỰ tồn tại, không chỉ chuỗi HTML.
+
+    Nhiều trang nhúng cấu hình captcha (vd Wikipedia: wgConfirmEditHCaptchaSiteKey
+    trong script) mà KHÔNG render widget — detect bằng chuỗi HTML sẽ false positive.
+    """
     html = page.content().lower()
-    if "recaptcha" in html or "grecaptcha" in html:
-        return "recaptcha"
+    # 1. Nếu có iframe captcha thực sự → đó là loại đó
+    try:
+        iframes = page.evaluate(
+            "() => [...document.querySelectorAll('iframe')].map(f => (f.src||'').toLowerCase())")
+        for src in iframes:
+            if "recaptcha" in src or "google.com/recaptcha" in src:
+                return "recaptcha"
+            if "hcaptcha" in src:
+                return "hcaptcha"
+            if "challenges.cloudflare.com" in src or "turnstile" in src:
+                return "turnstile"
+    except Exception:
+        pass
+    # 2. Không có iframe → check widget đã render chưa (checkbox/anchor visible)
+    #    Trang chỉ có cấu hình (script) nhưng chưa render → unknown
+    if "g-recaptcha" in html or "google.com/recaptcha/api.js" in html:
+        # có script reCAPTCHA — kiểm tra widget đã render chưa
+        try:
+            has_widget = page.evaluate(
+                "() => !!document.querySelector('.g-recaptcha, .recaptcha-checkbox, #recaptcha-anchor, iframe[src*=\"recaptcha\"]')")
+            if has_widget:
+                return "recaptcha"
+        except Exception:
+            pass
     if "hcaptcha" in html:
-        return "hcaptcha"
+        try:
+            has_widget = page.evaluate(
+                "() => !!document.querySelector('.h-captcha, iframe[src*=\"hcaptcha\"]')")
+            if has_widget:
+                return "hcaptcha"
+        except Exception:
+            pass
     if "turnstile" in html or "challenges.cloudflare.com" in html:
-        return "turnstile"
+        try:
+            has_widget = page.evaluate(
+                "() => !!document.querySelector('iframe[src*=\"challenges.cloudflare\"], .cf-turnstile')")
+            if has_widget:
+                return "turnstile"
+        except Exception:
+            pass
     return "unknown"
 
 
