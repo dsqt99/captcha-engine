@@ -64,6 +64,19 @@ def _detect_type(page) -> str:
     return "unknown"
 
 
+def wait_for_captcha(page, max_wait_s: int = 8, interval_s: float = 1.0) -> str:
+    """Poll _detect_type — reCAPTCHA/hCaptcha đôi khi render trễ vài giây sau load.
+
+    Trả về loại captcha phát hiện được, hoặc 'unknown' sau max_wait_s nếu không.
+    """
+    ctype = _detect_type(page)
+    deadline = time.time() + max_wait_s
+    while ctype == "unknown" and time.time() < deadline:
+        time.sleep(interval_s)
+        ctype = _detect_type(page)
+    return ctype
+
+
 def _dismiss_cookie_banner(page) -> bool:
     """Đóng banner/popup cookie — overlay của nó che captcha làm click bị chặn."""
     sels = [
@@ -177,7 +190,7 @@ def solve_captcha_in_page(page, timeout_s: int = 40, use_vlm: bool = True,
     result = {"ok": False, "type": "unknown", "token": None, "rounds": 0,
               "challenge": False, "screenshot": None, "reason": None}
 
-    ctype = _detect_type(page)
+    ctype = wait_for_captcha(page)  # chờ tối đa 8s — captcha có thể render trễ
     result["type"] = ctype
     if ctype == "unknown":
         result["reason"] = "không phát hiện captcha trong trang"
