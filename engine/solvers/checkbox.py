@@ -165,10 +165,13 @@ def solve_checkbox_page(page_url: str, form_fill=None, timeout_s: int = 40,
                         headless: bool = True, screenshot_path: str = None,
                         extra_wait_s: float = 3.0, gpu: str = "software",
                         use_vlm: bool = True, max_rounds: int = 3,
-                        challenge_shot: str = "/tmp/recaptcha_challenge.png") -> dict:
+                        challenge_shot: str = "/tmp/recaptcha_challenge.png",
+                        scale: int = 2) -> dict:
     """Mở trang → (điền form nếu có) → click checkbox → (VLM giải challenge) → token.
 
     form_fill: list[(css_selector, value)] điền TRƯỚC khi click captcha.
+    scale: deviceScaleFactor của context — 2 = screenshot challenge nét gấp đôi
+    (VLM đọc lưới ảnh chuẩn hơn rõ; tăng nữa thì chậm mà ít lợi).
     Trả về:
       {ok: True, type, token, rounds}                    — có token
       {ok: False, type, challenge: True, screenshot}    — challenge nhưng VLM bó tay
@@ -185,6 +188,7 @@ def solve_checkbox_page(page_url: str, form_fill=None, timeout_s: int = 40,
     with _Browser(headless=headless, gpu=gpu) as cam:
         ctx = cam.new_context(ignore_https_errors=True,
                               viewport={"width": 1366, "height": 900},
+                              device_scale_factor=scale,
                               locale="vi-VN")
         page = ctx.new_page()
         page.goto(page_url, timeout=60000, wait_until="domcontentloaded")
